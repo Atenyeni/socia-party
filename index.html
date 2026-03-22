@@ -3,11 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="Socia - Discover events, meet new people, and book tables near you." />
     <title>Socia</title>
+    <!-- Midtrans Snap.js (Sandbox) -->
+    <script
+      type="text/javascript"
+      src="https://app.sandbox.midtrans.com/snap/snap.js"
+      data-client-key="__MIDTRANS_CLIENT_KEY__"
+    ></script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+    <script>
+      // Inject Midtrans client key from build env
+      (function() {
+        var scripts = document.querySelectorAll('script[data-client-key]');
+        scripts.forEach(function(s) {
+          if (s.getAttribute('data-client-key') === '__MIDTRANS_CLIENT_KEY__') {
+            // This will be replaced by the actual key via vite plugin or manually
+          }
+        });
+      })();
+    </script>
   </body>
 </html>

@@ -6,9 +6,9 @@ export default function MyEvents({ setActiveTab, setSelectedEvent, events, profi
 
     // Filter events to only those hosted by user or booked by user
     const myEvents = useMemo(() => {
-        const list = events.filter(e => e.hostName === profile.name || myEventBookings.includes(e.id))
+        const list = events.filter(e => e.eo?.name === profile.name || myEventBookings.includes(e.id))
         // Sort closest to today first
-        list.sort((a, b) => new Date(a.isoDate) - new Date(b.isoDate))
+        list.sort((a, b) => new Date(a.date) - new Date(b.date))
         return list
     }, [events, profile.name, myEventBookings])
 
@@ -109,25 +109,16 @@ export default function MyEvents({ setActiveTab, setSelectedEvent, events, profi
                                     }}
                                 >
                                     {/* Poster image */}
-                                    {event.imageUrl ? (
-                                        <img
-                                            src={event.imageUrl}
-                                            alt={event.title}
-                                            style={{
-                                                position: 'absolute', inset: 0,
-                                                width: '100%', height: '100%',
-                                                objectFit: 'cover', objectPosition: 'center',
-                                                display: 'block'
-                                            }}
-                                        />
-                                    ) : (
-                                        <div style={{
+                                    <img
+                                        src={event.layoutImage || event.venue?.imageUrl || 'https://images.unsplash.com/photo-1549923746-c502d488b3ea'}
+                                        alt={event.title}
+                                        style={{
                                             position: 'absolute', inset: 0,
-                                            background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            fontSize: '2.5rem'
-                                        }}>🎪</div>
-                                    )}
+                                            width: '100%', height: '100%',
+                                            objectFit: 'cover', objectPosition: 'center',
+                                            display: 'block'
+                                        }}
+                                    />
 
                                     {/* Bottom gradient overlay */}
                                     <div style={{
@@ -137,14 +128,14 @@ export default function MyEvents({ setActiveTab, setSelectedEvent, events, profi
 
                                     {/* Bottom info overlay */}
                                     <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '12px' }}>
-                                        {/* Date & time */}
                                         <div style={{
                                             fontSize: '0.65rem', color: 'var(--primary-orange)',
                                             fontWeight: 700, marginBottom: '4px',
                                             display: 'flex', alignItems: 'center', gap: 4
                                         }}>
-                                            <span>📅</span> {event.date?.split(',')[0]}
-                                            {event.time && <><span style={{ opacity: 0.5 }}>•</span><span>{event.time}</span></>}
+                                            <span>📅</span> {new Date(event.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                                            <span style={{ opacity: 0.5 }}>•</span>
+                                            <span>{new Date(event.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
                                         </div>
 
                                         {/* Title */}
@@ -166,7 +157,7 @@ export default function MyEvents({ setActiveTab, setSelectedEvent, events, profi
                                                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
                                                 </svg>
                                                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                    {event.location}
+                                                    {event.venue?.name || 'TBA'}
                                                 </span>
                                             </div>
                                             {price && (

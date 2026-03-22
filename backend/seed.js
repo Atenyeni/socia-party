@@ -38,6 +38,44 @@ async function main() {
         console.log(`Created venue with id: ${venue.id}`);
     }
 
+    // Seed EO User
+    const eoUser = await prisma.user.upsert({
+        where: { email: 'eo@party.com' },
+        update: {},
+        create: {
+            name: "Sinsuela Entertainment",
+            email: "eo@party.com",
+            password: "password123",
+            role: "EO",
+            isEmailVerified: true
+        }
+    });
+    console.log(`Created EO: ${eoUser.email}`);
+
+    // Seed Events
+    const mainVenueId = await prisma.venue.findFirst({ where: { name: "The Colosseum Club" } });
+    if (mainVenueId) {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrow.setHours(22, 0, 0, 0);
+
+        const event = await prisma.event.create({
+            data: {
+                title: "Saturday Night Fever",
+                date: tomorrow,
+                eoId: eoUser.id,
+                venueId: mainVenueId.id,
+                tables: {
+                    create: [
+                        { name: "Early Bird Ticket", price: 150000, capacity: 1 },
+                        { name: "VIP Table (8 Pax)", price: 5000000, capacity: 8 }
+                    ]
+                }
+            }
+        });
+        console.log(`Created event: ${event.title}`);
+    }
+
     console.log('Seeding finished.');
 }
 

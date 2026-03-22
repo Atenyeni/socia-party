@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import MeetChat from '../components/MeetChat'
+import api from '../api'
 
 const MOCK_REQUESTS = [
     { id: 'r1', name: 'Budi', initial: 'B', color: '#3A6BE0' },
@@ -43,7 +44,15 @@ function formatRp(price) {
     return 'Rp ' + Number(price).toLocaleString('id-ID')
 }
 
-export default function MeetDetail({ meet, setActiveTab, profile, meetChats, setMeetChats, meetJoinStatuses, setMeetJoinStatuses, meetParticipants, setMeetParticipants, meetRequests, setMeetRequests }) {
+function formatDateStr(dateStr) {
+    if (!dateStr || !dateStr.includes('T')) return dateStr;
+    const d = new Date(dateStr);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+}
+
+export default function MeetDetail({ meet, setActiveTab, profile, meetChats, setMeetChats, meetJoinStatuses, setMeetJoinStatuses, meetParticipants, setMeetParticipants, meetRequests, setMeetRequests, setMeets }) {
     if (!meet) return null
 
     const myColor = profile?.avatarColor || '#FF6B00'
@@ -100,9 +109,19 @@ export default function MeetDetail({ meet, setActiveTab, profile, meetChats, set
         setParticipants(prev => prev.filter(x => x.id !== p.id))
         if (p.id === 'p_you') setJoinStatus(null)
     }
-    const handleCancelMeet = () => {
-        setIsCancelled(true)
-        setShowCancelConfirm(false)
+    const handleCancelMeet = async () => {
+        try {
+            await api.delete(`/meets/${meet.id}`)
+            if (setMeets) {
+                setMeets(prev => prev.filter(m => m.id !== meet.id))
+            }
+            setIsCancelled(true)
+            setShowCancelConfirm(false)
+        } catch (err) {
+            console.error('Failed to cancel meet:', err)
+            alert(err.message || 'Error cancelling meet')
+            setShowCancelConfirm(false)
+        }
     }
 
     // ── CANCELLED STATE ──
@@ -313,7 +332,7 @@ export default function MeetDetail({ meet, setActiveTab, profile, meetChats, set
                 <div style={{ display: 'flex', gap: '10px', padding: '0 16px 16px' }}>
                     {[
                         { icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary-orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>, label: 'Location', value: meet.location },
-                        { icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary-orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>, label: 'Date & Time', value: `${meet.date} • ${meet.time}` }
+                        { icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary-orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>, label: 'Date & Time', value: `${formatDateStr(meet.date)} • ${meet.time}` }
                     ].map(item => (
                         <div key={item.label} style={{
                             flex: 1, backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)',

@@ -17,8 +17,8 @@ export default function EventDetails({ setActiveTab, event, profile, eventBookin
 
     // Build slides array: poster is always first, layout only if it exists
     const slides = [
-        { type: 'poster', url: event.imageUrl, label: 'Poster' },
-        ...(event.layoutUrl ? [{ type: 'layout', url: event.layoutUrl, label: 'Table Layout' }] : [])
+        { type: 'poster', url: event.layoutImage || event.venue?.imageUrl || 'https://images.unsplash.com/photo-1549923746-c502d488b3ea', label: 'Poster' },
+        ...(event.layoutImage ? [{ type: 'layout', url: event.layoutImage, label: 'Table Layout' }] : [])
     ]
     const [slideIndex, setSlideIndex] = useState(0)
     const touchStartX = useRef(null)
@@ -86,7 +86,7 @@ export default function EventDetails({ setActiveTab, event, profile, eventBookin
                     <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'white', lineHeight: 1.2, marginBottom: '6px' }}>{event.title}</h1>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'rgba(255,255,255,0.7)' }}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
-                        {event.location}
+                        {event.venue?.name || 'Venue TBA'}
                     </div>
                 </div>
 
@@ -134,10 +134,10 @@ export default function EventDetails({ setActiveTab, event, profile, eventBookin
             {/* Info Pills */}
             <div style={{ padding: '0 16px', display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
                 <div style={{ padding: '6px 14px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-full)', fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                    📅 {event.date}
+                    📅 {new Date(event.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                 </div>
                 <div style={{ padding: '6px 14px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-full)', fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                    🕐 {event.time}
+                    🕐 {new Date(event.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                 </div>
                 {event.instagram && (
                     <div style={{ padding: '6px 14px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-full)', fontSize: '0.78rem', color: 'var(--primary-orange)', fontWeight: 600 }}>
@@ -146,12 +146,13 @@ export default function EventDetails({ setActiveTab, event, profile, eventBookin
                 )}
             </div>
 
-            {/* Hosted by */}
-            {event.hostName && (() => {
-                const isHost = profile && event.hostName === profile.name;
+            {/* Hosted by - Currently disabling because event.hostName isn't explicitly returned from backend API unless we include the eo relationship. Let's gracefully hide if null */}
+            {event.eo && (() => {
+                const hostName = event.eo?.name || 'Organizer';
+                const isHost = profile && hostName === profile.name;
                 const avatarBg = isHost && profile.avatarColor ? `linear-gradient(135deg, ${profile.avatarColor}, #ff9900)` : 'var(--primary-orange)';
                 const photo = isHost ? profile.photoUrl : null;
-                const initial = isHost && profile.avatarInitial ? profile.avatarInitial : event.hostName.charAt(0).toUpperCase();
+                const initial = isHost && profile.avatarInitial ? profile.avatarInitial : hostName.charAt(0).toUpperCase();
 
                 return (
                     <div style={{ margin: '12px 16px 0', padding: '12px 16px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-md)', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -164,7 +165,7 @@ export default function EventDetails({ setActiveTab, event, profile, eventBookin
                         </div>
                         <div>
                             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700 }}>ORGANIZED BY</div>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>{event.hostName}</div>
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>{hostName}</div>
                         </div>
                     </div>
                 )

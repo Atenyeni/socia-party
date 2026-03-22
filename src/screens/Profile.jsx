@@ -1,4 +1,6 @@
 import { useState, useRef } from 'react'
+import { useAuth } from '../context/AuthContext'
+import api from '../api'
 
 const AVATAR_COLORS = [
     '#FF6B00', '#3A6BE0', '#2EAF72', '#E040FB', '#FF4081', '#00BCD4',
@@ -6,9 +8,11 @@ const AVATAR_COLORS = [
 ]
 
 export default function Profile({ setActiveTab, profile, setProfile, meets }) {
+    const { updateUser, logout } = useAuth()
     const [editMode, setEditMode] = useState(false)
     const [draft, setDraft] = useState({ ...profile })
     const [showColorPicker, setShowColorPicker] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
     const fileInputRef = useRef(null)
 
     const myHostedCount = meets?.filter(m => m.hostName === profile.name).length || 0
@@ -22,17 +26,31 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
     const menuItems = [
         { icon: '🎟️', label: 'My Events', sub: 'Events you joined or organized', action: 'MyEvents' },
         { icon: '👥', label: 'My Meets', sub: 'Social meets you hosted or joined', action: 'MyMeets' },
-        { icon: '❤️', label: 'Saved Venues', sub: 'Your favourite spots', action: 'Venues' },
-        { icon: '💳', label: 'Payment History', sub: 'Past transactions', action: null },
         { icon: '⚙️', label: 'Settings', sub: 'Notifications, privacy & more', action: null },
     ]
 
-    const handleSave = () => {
-        // Derive initial from name
-        const initial = draft.name.trim().charAt(0).toUpperCase() || 'U'
-        setProfile({ ...draft, avatarInitial: initial })
-        setEditMode(false)
-        setShowColorPicker(false)
+    const handleSave = async () => {
+        setIsSaving(true)
+        try {
+            // Derive initial from name
+            const initial = (draft.name || '').trim().charAt(0).toUpperCase() || 'U'
+            const dataToSave = { ...draft, avatarInitial: initial }
+            
+            // Save to backend
+            const response = await api.put('/auth/profile', dataToSave)
+            
+            // Update local profile state
+            setProfile(response)
+            updateUser(response) // Update global context
+            
+            setEditMode(false)
+            setShowColorPicker(false)
+        } catch (error) {
+            console.error("Failed to update profile", error)
+            alert("Failed to save changes. Please try again.")
+        } finally {
+            setIsSaving(false)
+        }
     }
 
     const handleCancel = () => {
@@ -49,7 +67,7 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
         reader.readAsDataURL(file)
     }
 
-    const avatarInitial = (editMode ? draft.name : profile.name).trim().charAt(0).toUpperCase() || 'U'
+    const avatarInitial = (editMode ? (draft.name||'') : (profile.name||'')).trim().charAt(0).toUpperCase() || 'U'
     const avatarColor = editMode ? draft.avatarColor : profile.avatarColor
     const photoUrl = editMode ? draft.photoUrl : profile.photoUrl
 
@@ -134,7 +152,7 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
                             }}
                         />
                         <input
-                            value={draft.username}
+                            value={draft.username || ''}
                             onChange={e => setDraft(d => ({ ...d, username: e.target.value.replace(/[^a-z0-9_]/gi, '').toLowerCase() }))}
                             placeholder="username"
                             maxLength={20}
@@ -194,7 +212,7 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
                     <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)' }}>
                         <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>BIO</label>
                         <textarea
-                            value={draft.bio}
+                            value={draft.bio || ''}
                             onChange={e => setDraft(d => ({ ...d, bio: e.target.value }))}
                             placeholder="Write something about yourself..."
                             maxLength={120}
@@ -209,7 +227,7 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
                                 lineHeight: 1.5, boxSizing: 'border-box'
                             }}
                         />
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '4px' }}>{draft.bio.length}/120</div>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '4px' }}>{(draft.bio || '').length}/120</div>
                     </div>
 
                     {/* Gender & Age */}
@@ -305,18 +323,18 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
                         >Cancel</button>
                         <button
                             onClick={handleSave}
-                            disabled={!draft.name.trim()}
+                            disabled={!(draft.name || '').trim() || isSaving}
                             style={{
                                 flex: 2, padding: '11px',
-                                backgroundColor: draft.name.trim() ? 'var(--primary-orange)' : 'var(--bg-card-3)',
+                                backgroundColor: (draft.name || '').trim() && !isSaving ? 'var(--primary-orange)' : 'var(--bg-card-3)',
                                 border: 'none', borderRadius: 'var(--border-radius-md)',
-                                color: draft.name.trim() ? 'white' : 'var(--text-muted)',
+                                color: (draft.name || '').trim() && !isSaving ? 'white' : 'var(--text-muted)',
                                 fontSize: '0.88rem', fontWeight: 700,
-                                cursor: draft.name.trim() ? 'pointer' : 'not-allowed',
+                                cursor: (draft.name || '').trim() && !isSaving ? 'pointer' : 'not-allowed',
                                 fontFamily: 'var(--font-family)',
-                                boxShadow: draft.name.trim() ? 'var(--shadow-orange)' : 'none'
+                                boxShadow: (draft.name || '').trim() && !isSaving ? 'var(--shadow-orange)' : 'none'
                             }}
-                        >Save Changes</button>
+                        >{isSaving ? 'Saving...' : 'Save Changes'}</button>
                     </div>
                 </div>
             )}
@@ -386,14 +404,20 @@ export default function Profile({ setActiveTab, profile, setProfile, meets }) {
 
             {/* Log Out */}
             <div style={{ padding: '0 16px 20px' }}>
-                <button style={{
-                    width: '100%', padding: '14px',
-                    backgroundColor: 'transparent',
-                    border: '1.5px solid rgba(220,38,38,0.4)',
-                    borderRadius: 'var(--border-radius-md)',
-                    color: '#f87171', fontWeight: 700, fontSize: '0.9rem',
-                    cursor: 'pointer', fontFamily: 'var(--font-family)'
-                }}>Log Out</button>
+                <button 
+                    onClick={() => {
+                        logout();
+                        setActiveTab('Login');
+                    }}
+                    style={{
+                        width: '100%', padding: '14px',
+                        backgroundColor: 'transparent',
+                        border: '1.5px solid rgba(220,38,38,0.4)',
+                        borderRadius: 'var(--border-radius-md)',
+                        color: '#f87171', fontWeight: 700, fontSize: '0.9rem',
+                        cursor: 'pointer', fontFamily: 'var(--font-family)'
+                    }}
+                >Log Out</button>
             </div>
         </div>
     )

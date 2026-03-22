@@ -52,11 +52,16 @@ export const AuthProvider = ({ children }) => {
         setCurrentUser(null);
     };
 
+    const updateUser = (userData) => {
+        setCurrentUser(userData);
+    };
+
     const value = {
         currentUser,
         token,
         login,
         logout,
+        updateUser,
         loading
     };
 

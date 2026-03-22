@@ -1,70 +1,58 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
+import api from '../api'
 
 export default function HostMeet({ setActiveTab, setMeets, profile, communities }) {
     const { currentUser } = useAuth()
 
-    // Default selected EO is 'personal'
+    useEffect(() => {
+        if (!currentUser) {
+            setActiveTab('Login')
+        }
+    }, [currentUser, setActiveTab])
+
     const [selectedEOPost, setSelectedEOPost] = useState('personal')
     const [title, setTitle] = useState('')
     const [location, setLocation] = useState('')
-    const [date, setDate] = useState('') // YYYY-MM-DD from input[type="date"]
-    const [time, setTime] = useState('') // HH:MM from input[type="time"]
+    const [date, setDate] = useState('')
+    const [time, setTime] = useState('')
     const [slots, setSlots] = useState('4')
-    const [price, setPrice] = useState('')
+    const [price, setPrice] = useState('0')
+    const [description, setDescription] = useState('')
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState('')
 
-    // User's available EOs
     const userEOs = communities?.filter(c =>
         currentUser?.role === 'EO' ||
         c.admins?.some(a => a.id === 'user_' + profile?.username || a.name === profile?.name || a.id === 'you')
     ) || []
 
-    const handlePost = (e) => {
+    const handlePost = async (e) => {
         e.preventDefault()
+        setLoading(true)
+        setError('')
 
-        // Format the date for display (e.g. "Sat, Mar 9")
-        const [year, month, day] = date.split('-')
-        const d = new Date(year, month - 1, day)
-        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-        const displayDate = `${dayNames[d.getDay()]}, ${monthNames[d.getMonth()]} ${d.getDate()}`
+        try {
+            const { data: newMeet } = await api.post('/meets', {
+                title,
+                location,
+                date,
+                time,
+                totalSlots: parseInt(slots),
+                price: parseInt(price) || 0,
+                description: description || undefined,
+            })
 
-        // Format price
-        let displayPrice = price
-        if (price >= 1000) {
-            displayPrice = (price / 1000) + 'K'
-        }
-
-        // Determine who the post is from
-        let hostName = profile.name || currentUser?.name
-        let eoName = null
-
-        if (selectedEOPost !== 'personal') {
-            const eoInfo = communities?.find(eo => eo.id === selectedEOPost)
-            if (eoInfo) {
-                hostName = eoInfo.name
-                eoName = eoInfo.name
+            // Update parent state so Socials screen shows new meet immediately
+            if (setMeets) {
+                setMeets(prev => [newMeet, ...prev])
             }
+            setActiveTab('Socials')
+        } catch (err) {
+            console.error('Failed to post meet:', err)
+            setError(err.message || 'Gagal post meet. Pastikan kamu sudah login.')
+            setLoading(false)
         }
-
-        const newMeet = {
-            id: Date.now(),
-            hostName,
-            eo: eoName,
-            hostPhotoUrl: profile.photoUrl || null,
-            hostAvatarColor: profile.avatarColor || '#FF6B00',
-            title,
-            location,
-            date: displayDate,
-            time,
-            currentSlots: 1,
-            totalSlots: parseInt(slots),
-            price: displayPrice,
-            isoDate: date
-        }
-
-        setMeets(prev => [newMeet, ...prev])
-        setActiveTab('Socials')
     }
 
     return (
@@ -219,19 +207,17 @@ export default function HostMeet({ setActiveTab, setMeets, profile, communities 
 
                 </div>
 
-                <div style={{ flex: 1 }} /> {/* Spacer */}
+                <div style={{ flex: 1 }} />
 
-                <button
-                    type="submit"
-                    style={{
-                        width: '100%', padding: '16px', marginTop: '20px',
-                        backgroundColor: 'var(--primary-orange)', border: 'none',
-                        borderRadius: 'var(--border-radius-full)', color: 'white',
-                        fontSize: '1rem', fontWeight: 800, cursor: 'pointer',
-                        fontFamily: 'var(--font-family)', boxShadow: 'var(--shadow-orange)'
-                    }}
-                >
-                    Post Meet 🚀
+                {error && (
+                    <div style={{ color: '#fc8181', fontSize: '0.85rem', padding: '10px', backgroundColor: 'rgba(252,129,129,0.1)', borderRadius: '10px', border: '1px solid rgba(252,129,129,0.2)' }}>
+                        {error}
+                    </div>
+                )}
+
+                <button type="submit" disabled={loading}
+                    style={{ width: '100%', padding: '16px', marginTop: '8px', backgroundColor: loading ? 'var(--bg-card-3)' : 'var(--primary-orange)', border: 'none', borderRadius: 'var(--border-radius-full)', color: loading ? 'var(--text-muted)' : 'white', fontSize: '1rem', fontWeight: 800, cursor: loading ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-family)', boxShadow: loading ? 'none' : 'var(--shadow-orange)', transition: 'all 0.2s ease' }}>
+                    {loading ? 'Posting...' : 'Post Meet 🚀'}
                 </button>
             </form>
         </div>

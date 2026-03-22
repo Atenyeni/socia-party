@@ -25,6 +25,16 @@ function formatPrice(price) {
     return Number(price).toLocaleString('id-ID')
 }
 
+// Converts a raw ISO string like '2026-03-18T00:00:00.000Z' into 'Wed, Mar 18'
+// Leaves existing 'Fri, Mar 6' formats alone.
+function formatDateStr(dateStr) {
+    if (!dateStr || !dateStr.includes('T')) return dateStr;
+    const d = new Date(dateStr);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+}
+
 export default function SocialCard({
     hostName, hostPhotoUrl, hostAvatarColor,
     title, location, date, time,
@@ -92,7 +102,7 @@ export default function SocialCard({
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary-orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
                     </svg>
-                    {date} • {time}
+                    {formatDateStr(date)} • {time}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary-orange)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

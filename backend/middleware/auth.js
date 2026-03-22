@@ -6,7 +6,7 @@ function authenticateToken(req, res, next) {
 
     if (token == null) return res.status(401).json({ error: 'Unauthorized: No token provided' });
 
-    jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key', (err, user) => {
+    jwt.verify(token, process.env.JWT_SECRET || 'SOCIA_SUPER_SECRET_KEY_123', (err, user) => {
         if (err) return res.status(403).json({ error: 'Forbidden: Invalid token' });
         req.user = user;
         next();

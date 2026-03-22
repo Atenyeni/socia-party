@@ -1,5 +1,6 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
+import api from '../api'
 
 function formatRp(val) {
     const n = parseInt(String(val).replace(/\D/g, '')) || 0
@@ -53,6 +54,15 @@ function PricingRow({ item, index, onChange, onRemove, placeholder }) {
 export default function HostEvent({ setActiveTab, setEvents, profile, communities }) {
     const { currentUser } = useAuth()
 
+    // Redirect to Membership screen if not an EO or Login if not logged in
+    useEffect(() => {
+        if (!currentUser) {
+            setActiveTab('Login')
+        } else if (currentUser.role !== 'EO') {
+            setActiveTab('EOMembership')
+        }
+    }, [currentUser, setActiveTab])
+
     // Default selected EO is 'personal'
     const [selectedEOPost, setSelectedEOPost] = useState('personal')
     const [title, setTitle] = useState('')
@@ -62,6 +72,9 @@ export default function HostEvent({ setActiveTab, setEvents, profile, communitie
     const [instagram, setInstagram] = useState('')
     const [posterUrl, setPosterUrl] = useState(null)
     const [layoutUrl, setLayoutUrl] = useState(null)
+    const [venues, setVenues] = useState([])
+    const [isLoading, setIsLoading] = useState(false)
+    const [error, setError] = useState('')
     const [tickets, setTickets] = useState([
         { name: 'Presale 1', price: '' },
         { name: 'Presale 2', price: '' },
@@ -79,6 +92,18 @@ export default function HostEvent({ setActiveTab, setEvents, profile, communitie
         c.admins?.some(a => a.id === 'user_' + profile?.username || a.name === profile?.name || a.id === 'you')
     ) || []
 
+    useEffect(() => {
+        const fetchVenues = async () => {
+            try {
+                const response = await api.get('/venues')
+                setVenues(response.data || [])
+            } catch (err) {
+                console.error("Failed to load venues", err)
+            }
+        }
+        fetchVenues()
+    }, [])
+
     const handleImageUpload = (e, setter) => {
         const file = e.target.files[0]
         if (!file) return
@@ -94,48 +119,55 @@ export default function HostEvent({ setActiveTab, setEvents, profile, communitie
         setTables(prev => prev.map((t, idx) => idx === i ? { ...t, [field]: val } : t))
     }
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault()
-        const [year, month, day] = date.split('-')
-        const d = new Date(year, month - 1, day)
-        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-        const displayDate = `${dayNames[d.getDay()].toUpperCase()}, ${monthNames[d.getMonth()].toUpperCase()} ${d.getDate()}`
 
-        // Determine who the post is from
-        let hostName = profile?.name || currentUser?.name || 'Host'
-        let eoName = null
-        let eoImageUrl = posterUrl || 'https://images.unsplash.com/photo-1542282811-943ef1a77742?q=80&w=800&auto=format&fit=crop'
+        if (!title.trim()) {
+            setError("Please enter an event title")
+            return
+        }
 
-        if (selectedEOPost !== 'personal') {
-            const eoInfo = communities?.find(eo => eo.id === selectedEOPost)
-            if (eoInfo) {
-                hostName = eoInfo.name
-                eoName = eoInfo.name
-                // If using gradient, maybe we just pass null or the gradient string depending on what EventDetails accepts
-                // For now, let Event card just use its normal logic
+        setError('')
+        setIsLoading(true)
+
+        let isoDateTime = null
+        if (date && time) {
+            isoDateTime = new Date(`${date}T${time}:00`).toISOString()
+        }
+
+        const consolidatedTables = [
+            ...tickets.filter(t => t.name).map(t => ({ name: t.name, price: parseInt(t.price) || 0, capacity: 1, type: 'TICKET' })),
+            ...tables.filter(t => t.name).map(t => ({ name: t.name, price: parseInt(t.price) || 0, capacity: 8, type: 'TABLE' }))
+        ]
+
+        try {
+            const { data: newEvent } = await api.post('/events', {
+                title: title.trim(),
+                date: isoDateTime || new Date().toISOString(),
+                layoutImage: layoutUrl,
+                posterUrl: posterUrl,
+                instagramHandle: instagram,
+                description: '',
+                tables: consolidatedTables
+            })
+
+            // Refresh events in global state
+            if (setEvents) {
+                setEvents(prev => [newEvent, ...prev])
             }
-        }
 
-        const newEvent = {
-            id: Date.now(),
-            title,
-            location,
-            date: displayDate,
-            isoDate: date,
-            time,
-            instagram: instagram.startsWith('@') ? instagram : `@${instagram}`,
-            imageUrl: eoImageUrl,
-            layoutUrl,
-            hostName,
-            eo: eoName, // Save EO link to event
-            tickets: tickets.filter(t => t.name),
-            tables: tables.filter(t => t.name),
-            price: tickets[0]?.price ? `${Math.round(parseInt(tickets[0].price) / 1000)}K` : '0'
+            setActiveTab('Events')
+        } catch (err) {
+            console.error("Failed to create event:", err)
+            const msg = err.message || 'Error creating event'
+            if (msg.includes('EO') || msg.includes('membership') || msg.toLowerCase().includes('upgrade')) {
+                setError('Kamu perlu upgrade ke EO membership (Rp 399.000/bln) untuk posting event.')
+            } else {
+                setError(msg)
+            }
+        } finally {
+            setIsLoading(false)
         }
-
-        setEvents(prev => [newEvent, ...prev])
-        setActiveTab('Events')
     }
 
     const inputStyle = {
@@ -240,10 +272,7 @@ export default function HostEvent({ setActiveTab, setEvents, profile, communitie
                         <label style={labelStyle}>Event Title</label>
                         <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Neon Nights at Colosseum" style={inputStyle} />
                     </div>
-                    <div>
-                        <label style={labelStyle}>Venue / Location</label>
-                        <input required value={location} onChange={e => setLocation(e.target.value)} placeholder="Where is it happening?" style={inputStyle} />
-                    </div>
+
                     <div style={{ display: 'flex', gap: '12px' }}>
                         <div style={{ flex: 1 }}>
                             <label style={labelStyle}>Date</label>
@@ -298,17 +327,20 @@ export default function HostEvent({ setActiveTab, setEvents, profile, communitie
                     {tables.length === 0 && <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center', padding: '8px' }}>No tables added</div>}
                 </div>
 
+                {error && <div style={{ color: 'var(--error-text, #ff4444)', fontSize: '0.85rem', textAlign: 'center', marginTop: '10px' }}>{error}</div>}
                 <button
                     type="submit"
+                    disabled={isLoading}
                     style={{
                         width: '100%', padding: '16px', marginTop: '4px',
                         backgroundColor: 'var(--primary-orange)', border: 'none',
                         borderRadius: 'var(--border-radius-full)', color: 'white',
-                        fontSize: '1rem', fontWeight: 800, cursor: 'pointer',
-                        fontFamily: 'var(--font-family)', boxShadow: 'var(--shadow-orange)'
+                        fontSize: '1rem', fontWeight: 800, cursor: isLoading ? 'not-allowed' : 'pointer',
+                        fontFamily: 'var(--font-family)', boxShadow: 'var(--shadow-orange)',
+                        opacity: isLoading ? 0.7 : 1
                     }}
                 >
-                    Publish Event 🚀
+                    {isLoading ? 'Publishing...' : 'Publish Event 🚀'}
                 </button>
             </form>
         </div>

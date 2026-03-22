@@ -3,7 +3,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 import './App.css'
 import Navbar from './components/Navbar'
 import BottomNav from './components/BottomNav'
-import Socials, { INITIAL_SOCIALS_DATA } from './screens/Socials'
+import Socials from './screens/Socials'
 import Events from './screens/Events'
 import Venues from './screens/Venues'
 import EventDetails from './screens/EventDetails'
@@ -14,142 +14,78 @@ import HostMeet from './screens/HostMeet'
 import MyMeets from './screens/MyMeets'
 import HostEvent from './screens/HostEvent'
 import MyEvents from './screens/MyEvents'
-import Communities, { EO_DATA } from './screens/Communities'
+import Communities from './screens/Communities'
 import EODetail from './screens/EODetail'
 import Login from './screens/Login'
 import Signup from './screens/Signup'
 import VerifyEmail from './screens/VerifyEmail'
+import EOMembership from './screens/EOMembership'
 import { useAuth } from './context/AuthContext'
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
 const DEFAULT_PROFILE = {
-  name: 'Ryu Pratama',
-  username: 'ryu_pratama',
-  bio: 'Padel lover Jakarta',
+  name: 'Guest',
+  username: '',
+  bio: '',
   avatarColor: '#3A6BE0',
-  avatarInitial: 'R',
   photoUrl: null,
 }
 
-const INITIAL_EVENTS = [
-  {
-    id: 1,
-    title: 'Neon Nights at Colosseum',
-    date: 'FRI, MAR 7',
-    isoDate: '2026-03-07',
-    time: '22:00',
-    location: 'Colosseum Jakarta',
-    instagram: '@colosseum.jkt',
-    imageUrl: 'https://images.unsplash.com/photo-1542282811-943ef1a67742?q=80&w=800&auto=format&fit=crop',
-    layoutUrl: null,
-    hostName: 'Colosseum Jakarta',
-    price: '200K',
-    tickets: [
-      { name: 'Presale 1', price: '150000' },
-      { name: 'Presale 2', price: '200000' },
-      { name: 'Normal', price: '250000' },
-    ],
-    tables: [
-      { name: 'Table VIP', price: '3500000' },
-      { name: 'Table VVIP', price: '7500000' },
-    ]
-  },
-  {
-    id: 2,
-    title: 'Halloween Pre-Party',
-    date: 'SAT, MAR 8',
-    isoDate: '2026-03-08',
-    time: '21:00',
-    location: 'Phoenix Bar PIK',
-    instagram: '@phoenixbar.pik',
-    imageUrl: 'https://images.unsplash.com/photo-1566737236500-c8ac43014a67?q=80&w=800&auto=format&fit=crop',
-    layoutUrl: null,
-    hostName: 'Phoenix Bar',
-    price: '150K',
-    tickets: [
-      { name: 'Early Bird', price: '100000' },
-      { name: 'Regular', price: '150000' },
-    ],
-    tables: [
-      { name: 'Table A', price: '2000000' },
-    ]
-  },
-  {
-    id: 3,
-    title: 'Sunday Rooftop Brunch',
-    date: 'SUN, MAR 9',
-    isoDate: '2026-03-09',
-    time: '11:00',
-    location: 'Skye Bar Jakarta',
-    instagram: '@skye.jkt',
-    imageUrl: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?q=80&w=800&auto=format&fit=crop',
-    layoutUrl: null,
-    hostName: 'Skye Jakarta',
-    price: '350K',
-    tickets: [
-      { name: 'Brunch Ticket', price: '350000' },
-    ],
-    tables: [
-      { name: 'Table Terrace', price: '5000000' },
-    ]
-  },
-  {
-    id: 4,
-    title: 'Electronic Music Festival',
-    date: 'SAT, MAR 15',
-    isoDate: '2026-03-15',
-    time: '20:00',
-    location: 'Dragonfly',
-    instagram: '@dragonfly.jkt',
-    imageUrl: 'https://images.unsplash.com/photo-1549923746-c502d488b3ea?q=80&w=800&auto=format&fit=crop',
-    layoutUrl: null,
-    hostName: 'Dragonfly',
-    price: '300K',
-    tickets: [
-      { name: 'General Admission', price: '300000' },
-      { name: 'VIP Access', price: '600000' },
-    ],
-    tables: [
-      { name: 'VIP Table', price: '8000000' },
-    ]
-  },
-]
-
-function ChatStub() {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16, padding: 24, backgroundColor: 'var(--bg-base)' }}>
-      <div style={{ fontSize: 48 }}>💬</div>
-      <h2 style={{ color: 'var(--text-primary)', textAlign: 'center' }}>Chat</h2>
-      <p style={{ color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.9rem' }}>Your messages with friends and event groups will appear here.</p>
-    </div>
-  )
-}
-
 function App() {
+  const { currentUser, loading } = useAuth();
+  const profile = currentUser || DEFAULT_PROFILE;
+
   const [activeTab, setActiveTab] = useState('SocialsHome')
   const [selectedMeet, setSelectedMeet] = useState(null)
   const [selectedEvent, setSelectedEvent] = useState(null)
-  const [profile, setProfile] = useState(DEFAULT_PROFILE)
-  const [meets, setMeets] = useState(INITIAL_SOCIALS_DATA)
-  const [events, setEvents] = useState(INITIAL_EVENTS)
-  const [meetChats, setMeetChats] = useState({}) // { [meetId]: Message[] }
-  const [meetJoinStatuses, setMeetJoinStatuses] = useState({}) // { [meetId]: null | 'requested' | 'joined' }
-  const [meetParticipants, setMeetParticipants] = useState({}) // { [meetId]: Participant[] }
-  const [meetRequests, setMeetRequests] = useState({}) // { [meetId]: Request[] }
+  const [meets, setMeets] = useState([])
+  const [events, setEvents] = useState([])
+  const [meetChats, setMeetChats] = useState({})
+  const [meetJoinStatuses, setMeetJoinStatuses] = useState({})
+  const [meetParticipants, setMeetParticipants] = useState({})
+  const [meetRequests, setMeetRequests] = useState({})
   const [selectedEO, setSelectedEO] = useState(null)
-  const [eoJoinStatuses, setEoJoinStatuses] = useState({}) // { [eoId]: null | 'requested' | 'member' }
-  const [eoRequests, setEoRequests] = useState({})          // { [eoId]: profile[] }
-  const [communities, setCommunities] = useState(EO_DATA)
-  const [myEventBookings, setMyEventBookings] = useState([]) // Array of booked event IDs
-  const [eventBookings, setEventBookings] = useState({
-    1: [
-      { id: 'b1', userName: 'Alex W', itemName: 'Presale 1', prName: 'Chika' },
-      { id: 'b2', userName: 'Sarah L', itemName: 'Table VIP', prName: 'Budi (PR)' }
-    ]
-  }) // { [eventId]: [{ userName, itemName, prName }] }
+  const [eoJoinStatuses, setEoJoinStatuses] = useState({})
+  const [eoRequests, setEoRequests] = useState({})
+  const [communities, setCommunities] = useState([])
+  const [myEventBookings, setMyEventBookings] = useState([])
+  const [eventBookings, setEventBookings] = useState({})
 
-  const { currentUser, loading } = useAuth();
+  // Fetch events from backend API
+  useEffect(() => {
+    const fetchEvents = async () => {
+      try {
+        const res = await fetch(`${API_URL}/events`);
+        if (res.ok) setEvents(await res.json());
+      } catch (e) { console.error("Failed to fetch events:", e); }
+    };
+    fetchEvents();
+  }, []);
 
-  // Check URL on load to intercept email verification links
+  // Fetch meets (Socials) from backend API
+  useEffect(() => {
+    const fetchMeets = async () => {
+      try {
+        const res = await fetch(`${API_URL}/meets`);
+        if (res.ok) setMeets(await res.json());
+      } catch (e) { console.error("Failed to fetch meets:", e); }
+    };
+    fetchMeets();
+  }, []);
+
+  // Fetch communities from backend API
+  useEffect(() => {
+    const fetchCommunities = async () => {
+      try {
+        const res = await fetch(`${API_URL}/communities`);
+        if (res.ok) setCommunities(await res.json());
+      } catch (e) { console.error("Failed to fetch communities:", e); }
+    };
+    fetchCommunities();
+  }, []);
+
+  // Intercept email verification links
   useEffect(() => {
     if (window.location.pathname.startsWith('/verify-email/')) {
       setActiveTab('VerifyEmail');
@@ -179,7 +115,7 @@ function App() {
       case 'Booking':
         return <Booking setActiveTab={setActiveTab} event={selectedEvent} setMyEventBookings={setMyEventBookings} setEventBookings={setEventBookings} profile={profile} />
       case 'Profile':
-        return <Profile setActiveTab={setActiveTab} profile={profile} setProfile={setProfile} meets={meets} />
+        return <Profile setActiveTab={setActiveTab} profile={profile} meets={meets} />
       case 'MyMeets':
         return <MyMeets setActiveTab={setActiveTab} setSelectedMeet={setSelectedMeet} meets={meets} profile={profile} />
       case 'MyEvents':
@@ -188,6 +124,8 @@ function App() {
         return <HostMeet setActiveTab={setActiveTab} setMeets={setMeets} profile={profile} communities={communities} />
       case 'HostEvent':
         return <HostEvent setActiveTab={setActiveTab} setEvents={setEvents} profile={profile} communities={communities} />
+      case 'EOMembership':
+        return <EOMembership setActiveTab={setActiveTab} />
       case 'Communities':
         return <Communities setActiveTab={setActiveTab} setSelectedEO={setSelectedEO} eoJoinStatuses={eoJoinStatuses} communities={communities} setCommunities={setCommunities} />
       case 'EODetail':
@@ -208,6 +146,7 @@ function App() {
           meet={selectedMeet}
           setActiveTab={setActiveTab}
           profile={profile}
+          setMeets={setMeets}
           meetChats={meetChats} setMeetChats={setMeetChats}
           meetJoinStatuses={meetJoinStatuses} setMeetJoinStatuses={setMeetJoinStatuses}
           meetParticipants={meetParticipants} setMeetParticipants={setMeetParticipants}

@@ -20,7 +20,7 @@ export default function Events({ setActiveTab, setSelectedEvent, events = [] }) 
                 sub: `${monthNames[d.getMonth()]} ${d.getDate()}`,
                 isoDate: iso,
                 isSpecial: false,
-                hasEvents: events?.some(e => e.isoDate === iso) || false
+                hasEvents: events?.some(e => e.date?.startsWith(iso)) || false
             })
         }
         return pills
@@ -30,20 +30,21 @@ export default function Events({ setActiveTab, setSelectedEvent, events = [] }) 
         let result = events || []
 
         if (selectedDate === 'today') {
-            result = result.filter(e => e.isoDate === '2026-03-06')
+            const today = new Date().toISOString().split('T')[0]
+            result = result.filter(e => e.date?.startsWith(today))
         } else if (selectedDate) {
-            result = result.filter(e => e.isoDate === selectedDate)
+            result = result.filter(e => e.date?.startsWith(selectedDate))
         }
 
         if (search.trim()) {
             const q = search.toLowerCase()
             result = result.filter(e =>
-                e.title.toLowerCase().includes(q) ||
-                e.location.toLowerCase().includes(q)
+                e.title?.toLowerCase().includes(q) ||
+                e.venue?.name?.toLowerCase().includes(q)
             )
         }
 
-        return result.sort((a, b) => new Date(a.isoDate || 0) - new Date(b.isoDate || 0))
+        return result.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0))
     }, [events, search, selectedDate])
 
     const openEvent = (event) => {
@@ -253,25 +254,16 @@ export default function Events({ setActiveTab, setSelectedEvent, events = [] }) 
                             }}
                         >
                             {/* Poster image */}
-                            {event.imageUrl ? (
-                                <img
-                                    src={event.imageUrl}
-                                    alt={event.title}
-                                    style={{
-                                        position: 'absolute', inset: 0,
-                                        width: '100%', height: '100%',
-                                        objectFit: 'cover', objectPosition: 'center',
-                                        display: 'block'
-                                    }}
-                                />
-                            ) : (
-                                <div style={{
+                            <img
+                                src={event.layoutImage || event.venue?.imageUrl || 'https://images.unsplash.com/photo-1549923746-c502d488b3ea'}
+                                alt={event.title}
+                                style={{
                                     position: 'absolute', inset: 0,
-                                    background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    fontSize: '2.5rem'
-                                }}>🎪</div>
-                            )}
+                                    width: '100%', height: '100%',
+                                    objectFit: 'cover', objectPosition: 'center',
+                                    display: 'block'
+                                }}
+                            />
 
                             {/* Bottom gradient overlay */}
                             <div style={{
@@ -294,8 +286,9 @@ export default function Events({ setActiveTab, setSelectedEvent, events = [] }) 
                                     fontWeight: 700, marginBottom: '4px',
                                     display: 'flex', alignItems: 'center', gap: 4
                                 }}>
-                                    <span>📅</span> {event.date?.split(',')[0]}
-                                    {event.time && <><span style={{ opacity: 0.5 }}>•</span><span>{event.time}</span></>}
+                                    <span>📅</span> {new Date(event.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                                    <span style={{ opacity: 0.5 }}>•</span>
+                                    <span>{new Date(event.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
                                 </div>
 
                                 {/* Title */}
@@ -317,7 +310,7 @@ export default function Events({ setActiveTab, setSelectedEvent, events = [] }) 
                                             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
                                         </svg>
                                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {event.location}
+                                            {event.venue?.name || 'TBA'}
                                         </span>
                                     </div>
                                     {price && (
